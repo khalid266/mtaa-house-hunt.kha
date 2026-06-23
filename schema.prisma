@@ -143,9 +143,9 @@ model ListingImage {
 model Payment {
   id                 String         @id @default(cuid())
   userId             String
-  user               User           @relation(fields: [userId], references: [id])
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   listingId          String?
-  listing            Listing?       @relation(fields: [listingId], references: [id])
+  listing            Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
   purpose            PaymentPurpose
   amountKes          Int
   phoneNumber        String
@@ -172,9 +172,9 @@ model Payment {
 model TenantAccess {
   id        String   @id @default(cuid())
   tenantId  String
-  tenant    User     @relation(fields: [tenantId], references: [id])
+  tenant    User     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   listingId String
-  listing   Listing  @relation(fields: [listingId], references: [id])
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
   grantedAt DateTime @default(now())
   expiresAt DateTime
 
@@ -198,9 +198,9 @@ model Favorite {
 model Inquiry {
   id        String   @id @default(cuid())
   tenantId  String
-  tenant    User     @relation("TenantInquiries", fields: [tenantId], references: [id])
+  tenant    User     @relation("TenantInquiries", fields: [tenantId], references: [id], onDelete: Cascade)
   listingId String
-  listing   Listing  @relation(fields: [listingId], references: [id])
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
   message   String
   isRead    Boolean  @default(false)
   readAt    DateTime?
@@ -212,11 +212,11 @@ model Inquiry {
 model Report {
   id             String       @id @default(cuid())
   reportedById   String
-  reportedBy     User         @relation("ReportedBy", fields: [reportedById], references: [id])
+  reportedBy     User         @relation("ReportedBy", fields: [reportedById], references: [id], onDelete: Cascade)
   reportedUserId String?
-  reportedUser   User?        @relation("ReportedUser", fields: [reportedUserId], references: [id])
+  reportedUser   User?        @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
   listingId      String?
-  listing        Listing?     @relation(fields: [listingId], references: [id])
+  listing        Listing?     @relation(fields: [listingId], references: [id], onDelete: SetNull)
   reason         ReportReason
   description    String?
   status         ReportStatus @default(PENDING)
