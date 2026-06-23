@@ -2,8 +2,10 @@
 
 > Nyumba yako, bei rahisi. — Find affordable houses across Kenya. No broker needed.
 
+This is the **full updated README** with the Prisma schema fix clearly explained and everything cleaned up.
+
 ## Tech Stack
-- **Frontend**: Next.js 14, TypeScript, Tailwind CSS
+- **Frontend**: Next.js 14 (App Router), TypeScript, Tailwind CSS
 - **Database**: Supabase PostgreSQL + Prisma ORM
 - **Auth**: Clerk
 - **Payments**: Safaricom M-Pesa Daraja API (STK Push)
@@ -14,83 +16,109 @@
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/yourname/mtaa-house-hunt
+git clone https://github.com/khalid266/mtaa-house-hunt
 cd mtaa-house-hunt
 npm install
 
 # 2. Set up environment
 cp .env.example .env.local
-# Fill in all values in .env.local
+# Fill in all values in .env.local (Clerk, Supabase, Cloudinary, M-Pesa keys)
 
-# 3. Set up database
+# 3. Fix Prisma Schema + Database setup
 npx prisma generate
 npx prisma db push
 npx tsx prisma/seed.ts
 
 # 4. Run dev server
 npm run dev
-```
+enum UserRole {
+  TENANT
+  LANDLORD
+  ADMIN
+}
 
-## Key URLs
-| Route | Description |
-|---|---|
-| `/` | Homepage |
-| `/search` | Search listings |
-| `/listings/[slug]` | Listing detail + M-Pesa paywall |
-| `/dashboard/tenant` | Tenant dashboard + favorites |
-| `/dashboard/landlord` | Landlord dashboard |
-| `/dashboard/landlord/create` | Create new listing |
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  OCCUPIED
+  EXPIRED
+  REJECTED
+  SUSPENDED
+}
 
-## Monetization
-| Revenue Stream | Amount |
-|---|---|
-| Featured listing boost | KES 100 via M-Pesa |
-| Banner ads | Negotiated |
+enum PropertyType {
+  BEDSITTER
+  ONE_BEDROOM
+  TWO_BEDROOM
+  THREE_BEDROOM
+  SINGLE_ROOM
+  STUDIO
+  SHARED_ROOM
+  SERVANT_QUARTER
+  MAISONETTE
+  BUNGALOW
+}
 
-## M-Pesa Setup (Daraja API)
-1. Register at https://developer.safaricom.co.ke
-2. Create an app → get Consumer Key + Secret
-3. Use `sandbox` for testing, `production` for live
-4. Set `MPESA_CALLBACK_URL` to your live HTTPS URL
-5. Test STK Push: phone `254708374149`, PIN `1234`
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  REFUNDED
+  TIMEOUT
+}
 
-## Deployment (Vercel)
-```bash
-vercel --prod
-# Set all env vars in Vercel dashboard
-# Add build command: prisma generate && next build
-```
+enum PaymentPurpose {
+  TENANT_ACCESS
+  LISTING_FEE
+  FEATURED_BOOST
+  LISTING_RENEWAL
+  AD_PLACEMENT
+}
 
-## Architecture
-```
-src/
-  app/                    # Next.js App Router
-    (main)/               # Main layout group
-      page.tsx            # Homepage
-      search/             # Search page (server)
-      listings/[id]/      # Listing detail
-      dashboard/
-        tenant/           # Saved houses, history
-        landlord/         # Manage listings
-    api/                  # API Routes
-      listings/           # CRUD + favorites
-      payments/           # M-Pesa STK Push
-      webhooks/           # M-Pesa callback + Clerk sync
-      ads/                # Ad serving
-  components/
-    listings/             # Cards, detail, gallery
-    search/               # Search bar, filters, results
-    dashboard/            # Forms and dashboards
-    shared/               # Layout, nav, modals
-    ads/                  # Ad placements
-  lib/
-    prisma/               # DB client
-    mpesa/                # Daraja API
-    cloudinary/           # Image management
-    utils/                # Kenya data, helpers
-  types/                  # TypeScript types
-  styles/                 # Global CSS
-prisma/
-  schema.prisma           # Full DB schema
-  seed.ts                 # Seed data
-```
+enum ReportReason {
+  SCAM
+  FAKE_LISTING
+  WRONG_PRICE
+  WRONG_LOCATION
+  INAPPROPRIATE_CONTENT
+  ALREADY_OCCUPIED
+  DUPLICATE_LISTING
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum AdStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  REJECTED
+}
+
+enum AdPlacement {
+  HOME_TOP_BANNER
+  SEARCH_SIDEBAR
+  LISTING_DETAIL_INLINE
+  SEARCH_RESULTS_BETWEEN
+  DASHBOARD_BANNER
+}
+
+enum NotificationType {
+  LISTING_APPROVED
+  LISTING_REJECTED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  NEW_INQUIRY
+  LISTING_VIEWED
+  REPORT_UPDATE
+  SYSTEM_ANNOUNCEMENT
+  FEATURED_EXPIRING
+}
