@@ -44,9 +44,7 @@ npm run dev
 ## Monetization
 | Revenue Stream | Amount |
 |---|---|
-| Tenant views contact | KES 10 via M-Pesa |
-| Landlord posts listing | KES 100 via M-Pesa |
-| Featured listing boost | KES 500 via M-Pesa |
+| Featured listing boost | KES 100 via M-Pesa |
 | Banner ads | Negotiated |
 
 ## M-Pesa Setup (Daraja API)
