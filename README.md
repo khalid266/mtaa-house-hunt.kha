@@ -227,7 +227,13 @@ body {
 
 * {
   box-sizing: border-box;
-}generator client {
+}generator 
+  @@unique([userId, listingId])
+  @@index([userId])
+  @@index([listingId])
+}
+
+generator client {
   provider = "prisma-client-js"
 }
 
@@ -236,94 +242,174 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
+enum UserRole {
   TENANT
   LANDLORD
   ADMIN
 }
 
 enum ListingStatus {
-  PENDING
-  APPROVED
-  REJECTED
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
   OCCUPIED
-  VACANT
+  EXPIRED
+  REJECTED
+  SUSPENDED
 }
 
-enum PaymentType {
-  TENANT_ACCESS
-  LANDLORD_LISTING
-  BOOST
+enum PropertyType {
+  BEDSITTER
+  ONE_BEDROOM
+  TWO_BEDROOM
+  THREE_BEDROOM
+  SINGLE_ROOM
+  STUDIO
+  SHARED_ROOM
+  SERVANT_QUARTER
+  MAISONETTE
+  BUNGALOW
 }
 
 enum PaymentStatus {
   PENDING
-  SUCCESS
+  PROCESSING
+  COMPLETED
   FAILED
+  CANCELLED
+  REFUNDED
+  TIMEOUT
+}
+
+enum PaymentPurpose {
+  TENANT_ACCESS
+  LISTING_FEE
+  FEATURED_BOOST
+  LISTING_RENEWAL
+  AD_PLACEMENT
+}
+
+enum ReportReason {
+  SCAM
+  FAKE_LISTING
+  WRONG_PRICE
+  WRONG_LOCATION
+  INAPPROPRIATE_CONTENT
+  ALREADY_OCCUPIED
+  DUPLICATE_LISTING
+  OTHER
 }
 
 enum ReportStatus {
-  OPEN
-  REVIEWING
+  PENDING
+  REVIEWED
   RESOLVED
   DISMISSED
 }
 
-model User {
-  id            String       @id @default(cuid())
-  clerkId       String?      @unique
-  supabaseId    String?      @unique
-  email         String       @unique
-  name          String?
-  phone         String?
-  role          Role         @default(TENANT)
-  isBanned      Boolean      @default(false)
-  isVerified    Boolean      @default(false)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+enum AdStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  REJECTED
+}
 
-  listings      Listing[]    @relation("LandlordListings")
-  favorites     Favorite[]
-  payments      Payment[]
-  reportsFiled  Report[]     @relation("ReportsFiledByUser")
-  reportsHandled Report[]    @relation("ReportsHandledByAdmin")
-  ads           Ad[]
-  boosts        Boost[]
+enum AdPlacement {
+  HOME_TOP_BANNER
+  SEARCH_SIDEBAR
+  LISTING_DETAIL_INLINE
+  SEARCH_RESULTS_BETWEEN
+  DASHBOARD_BANNER
+}
+
+enum NotificationType {
+  LISTING_APPROVED
+  LISTING_REJECTED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  NEW_INQUIRY
+  LISTING_VIEWED
+  REPORT_UPDATE
+  SYSTEM_ANNOUNCEMENT
+  FEATURED_EXPIRING
+}
+
+model User {
+  id             String          @id @default(cuid())
+  clerkId        String          @unique
+  email          String          @unique
+  phone          String?         @unique
+  name           String
+  avatarUrl      String?
+  role           UserRole        @default(TENANT)
+  isVerified     Boolean         @default(false)
+  isBanned       Boolean         @default(false)
+  banReason      String?
+  bannedAt       DateTime?
+  locale         String          @default("en")
+  county         String?
+  town           String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  lastActiveAt   DateTime        @default(now())
+
+  listings        Listing[]
+  payments        Payment[]
+  favorites       Favorite[]
+  reports         Report[]       @relation("ReportedBy")
+  receivedReports Report[]       @relation("ReportedUser")
+  inquiries       Inquiry[]      @relation("TenantInquiries")
+  notifications   Notification[]
+  tenantAccess    TenantAccess[]
+
+  @@index([clerkId])
+  @@index([email])
+  @@index([role])
+  @@map("users")
 }
 
 model Listing {
   id            String         @id @default(cuid())
   title         String
+  slug          String         @unique
   description   String
-  price         Int
-  location      String
+  rentAmount    Int
+  depositAmount Int?
+  county        String
+  town          String
   estate        String?
-  houseType     String
-  rooms         Int?
-  bathrooms     Int?
+  street        String?
+  propertyType  PropertyType
   bedrooms      Int?
+  bathrooms     Int?
+  floor         Int?
   latitude      Float?
   longitude     Float?
   isOccupied    Boolean        @default(false)
-  status        ListingStatus  @default(PENDING)
   isFeatured    Boolean        @default(false)
+  status        ListingStatus  @default(DRAFT)
   callPhone     String?
   whatsappPhone String?
   landlordId    String
-  landlord      User           @relation("LandlordListings", fields: [landlordId], references: [id], onDelete: Cascade)
+  landlord      User           @relation(fields: [landlordId], references: [id], onDelete: Cascade)
   images        ListingImage[]
   favorites     Favorite[]
   payments      Payment[]
   reports       Report[]
+  inquiries     Inquiry[]
   boosts        Boost[]
+  views         ListingView[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  @@index([location])
-  @@index([price])
+  @@index([landlordId])
   @@index([status])
-  @@index([houseType])
+  @@index([county, town])
+  @@index([propertyType])
+  @@index([rentAmount])
   @@index([isFeatured])
+  @@index([slug])
+  @@map("listings")
 }
 
 model ListingImage {
@@ -336,6 +422,7 @@ model ListingImage {
   createdAt DateTime @default(now())
 
   @@index([listingId])
+  @@map("listing_images")
 }
 
 model Favorite {
@@ -349,77 +436,148 @@ model Favorite {
   @@unique([userId, listingId])
   @@index([userId])
   @@index([listingId])
+  @@map("favorites")
 }
 
 model Payment {
-  id             String        @id @default(cuid())
-  userId         String
-  listingId      String?
-  amount         Int
-  type           PaymentType
-  status         PaymentStatus @default(PENDING)
-  mpesaReceipt   String?
-  checkoutId     String?
-  phone          String?
-  reference      String?
-  metadata       Json?
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing        Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id              String         @id @default(cuid())
+  userId          String
+  listingId       String?
+  amount          Int
+  purpose         PaymentPurpose
+  status          PaymentStatus  @default(PENDING)
+  mpesaCheckoutId String?        @unique
+  mpesaReceipt    String?        @unique
+  phone           String?
+  reference       String?
+  metadata        Json?
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing         Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   @@index([userId])
   @@index([listingId])
-  @@index([type])
   @@index([status])
+  @@index([mpesaCheckoutId])
+  @@map("payments")
+}
+
+model TenantAccess {
+  id        String   @id @default(cuid())
+  tenantId  String
+  listingId String?
+  startsAt  DateTime @default(now())
+  endsAt    DateTime
+  isActive  Boolean  @default(true)
+  tenant    User     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, listingId])
+  @@index([tenantId])
+  @@index([listingId])
+  @@map("tenant_access")
+}
+
+model Inquiry {
+  id        String   @id @default(cuid())
+  tenantId  String
+  listingId String
+  message   String
+  isRead    Boolean  @default(false)
+  tenant    User     @relation("TenantInquiries", fields: [tenantId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([listingId])
+  @@index([isRead])
+  @@map("inquiries")
 }
 
 model Report {
-  id            String       @id @default(cuid())
-  listingId     String
-  reporterId    String
-  assignedToId  String?
-  reason        String
-  details       String?
-  status        ReportStatus @default(OPEN)
-  listing       Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  reporter      User         @relation("ReportsFiledByUser", fields: [reporterId], references: [id], onDelete: Cascade)
-  assignedTo    User?        @relation("ReportsHandledByAdmin", fields: [assignedToId], references: [id], onDelete: SetNull)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id              String        @id @default(cuid())
+  listingId       String
+  reporterId      String
+  reportedUserId  String?
+  reason          ReportReason
+  details         String?
+  status          ReportStatus  @default(PENDING)
+  listing         Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter        User         @relation("ReportedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser    User?        @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   @@index([listingId])
   @@index([reporterId])
   @@index([status])
+  @@map("reports")
 }
 
 model Boost {
-  id         String   @id @default(cuid())
-  listingId  String
-  userId     String
-  amount     Int
-  startsAt   DateTime
-  endsAt     DateTime
-  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  listingId String
+  userId    String
+  amount    Int
+  startsAt  DateTime
+  endsAt    DateTime
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
   @@index([listingId])
   @@index([userId])
+  @@map("boosts")
+}
+
+model ListingView {
+  id        String   @id @default(cuid())
+  listingId String
+  userId    String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([listingId])
+  @@index([userId])
+  @@map("listing_views")
+}
+
+model Notification {
+  id        String            @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean           @default(false)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime          @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
 }
 
 model Ad {
-  id          String   @id @default(cuid())
-  title       String
-  imageUrl    String
-  targetUrl   String
-  position    String
-  isActive    Boolean  @default(true)
-  ownerId     String?
-  owner       User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String      @id @default(cuid())
+  title     String
+  imageUrl  String
+  targetUrl String
+  placement AdPlacement
+  status    AdStatus    @default(ACTIVE)
+  ownerId   String?
+  owner     User?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
+  @@index([placement])
+  @@index([status])
+  @@map("ads")
+}
   @@index([position])
   @@index([isActive])
 }       const demoHouses = [
